@@ -1,0 +1,329 @@
+<!DOCTYPE html>
+<html lang="pt-br">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Protocolo Dignidade: Bullying Zero</title>
+    <link href="https://fonts.googleapis.com/css2?family=Press+Start+2P&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --green: #00ff41;
+            --dark-green: #003b00;
+            --bg: #050505;
+            --red: #ff003c;
+        }
+
+        body {
+            background-color: var(--bg);
+            color: var(--green);
+            font-family: 'Press Start 2P', cursive;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            height: 100vh;
+            margin: 0;
+            overflow: hidden;
+            background-image: linear-gradient(rgba(0, 255, 65, 0.1) 1px, transparent 1px),
+                              linear-gradient(90sdeg, rgba(0, 255, 65, 0.1) 1px, transparent 1px);
+            background-size: 20px 20px;
+        }
+
+        #game-box {
+            width: 750px;
+            border: 4px solid var(--green);
+            padding: 30px;
+            background: rgba(0, 0, 0, 0.95);
+            box-shadow: 0 0 20px var(--dark-green);
+            position: relative;
+        }
+
+        .header {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 20px;
+            font-size: 12px;
+        }
+
+        .health-container {
+            width: 200px;
+            height: 20px;
+            border: 2px solid var(--green);
+            margin-top: 5px;
+        }
+
+        #health-bar {
+            width: 100%;
+            height: 100%;
+            background: var(--green);
+            transition: width 0.4s ease;
+        }
+
+        #scenario-box {
+            height: 120px;
+            border: 2px solid var(--dark-green);
+            padding: 15px;
+            margin-bottom: 20px;
+            font-size: 14px;
+            line-height: 1.5;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            text-align: center;
+        }
+
+        .options-grid {
+            display: grid;
+            gap: 15px;
+        }
+
+        button {
+            background: transparent;
+            color: var(--green);
+            border: 2px solid var(--green);
+            padding: 15px;
+            font-family: 'Press Start 2P', cursive;
+            cursor: pointer;
+            font-size: 11px;
+            text-align: left;
+            transition: 0.2s;
+        }
+
+        button:hover {
+            background: var(--green);
+            color: #000;
+        }
+
+        /* Telas Sobrepostas (Overlay) */
+        .overlay {
+            display: none;
+            position: absolute;
+            top: 0; left: 0; width: 100%; height: 100%;
+            background: var(--bg);
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            text-align: center;
+            z-index: 100;
+        }
+
+        .active { display: flex; }
+
+        .reward-btn {
+            margin: 10px;
+            width: 80%;
+            text-align: center;
+        }
+
+        #status-msg {
+            height: 30px;
+            text-align: center;
+            margin-top: 10px;
+            font-size: 10px;
+        }
+
+        .highlight { color: #fff; text-shadow: 0 0 5px var(--green); }
+    </style>
+</head>
+<body>
+
+<div id="game-box">
+    <div class="header">
+        <div>
+            DIGNIDADE
+            <div class="health-container"><div id="health-bar"></div></div>
+        </div>
+        <div style="text-align: right;">
+            PONTOS: <span id="ui-score" class="highlight">0</span><br>
+            RODADA: <span id="ui-round">1</span>/10
+        </div>
+    </div>
+
+    <div id="scenario-box">Carregando...</div>
+
+    <div class="options-grid" id="options-grid"></div>
+    
+    <div id="status-msg"></div>
+
+    <div id="reward-screen" class="overlay">
+        <h2 style="color: var(--green)">SITUAÇÃO RESOLVIDA!</h2>
+        <p style="font-size: 10px; margin-bottom: 20px;">ESCOLHA SEU PROTOCOLO DE BÔNUS:</p>
+        <button class="reward-btn" onclick="selectReward('points')">[1] +1 PONTO DE DIGNIDADE</button>
+        <button class="reward-btn" onclick="selectReward('double')">[2] DOBRO DE PONTOS NA PRÓX. RODADA</button>
+        <button class="reward-btn" onclick="selectReward('shield')">[3] ESCUDO CONTRA ERRO (ESTA RODADA)</button>
+    </div>
+
+    <div id="end-screen" class="overlay">
+        <h2 id="end-title">FIM DA SESSÃO</h2>
+        <p id="end-score" style="margin: 20px 0;">PONTUAÇÃO: 0</p>
+        <button onclick="location.reload()">REINICIAR SISTEMA</button>
+    </div>
+</div>
+
+<script>
+    const scenarios = [
+        {
+            q: "Um colega é excluído de todos os grupos de trabalho de propósito. O que você faz?",
+            a: [
+                {t: "Convida ele para o seu grupo.", c: true},
+                {t: "Fica em silêncio para não ser excluído também.", c: false}
+            ]
+        },
+        {
+            q: "Você vê um comentário maldoso sobre a aparência de alguém em uma foto.",
+            a: [
+                {t: "Faz um elogio sincero para neutralizar o ódio.", c: true},
+                {t: "Dá risada nos comentários (emoji).", c: false}
+            ]
+        },
+        {
+            q: "Um amigo quer compartilhar um segredo íntimo de uma ex-namorada.",
+            a: [
+                {t: "Diz que isso é crime e não quer ver.", c: true},
+                {t: "Pede para ver 'só uma vez'.", c: false}
+            ]
+        },
+        {
+            q: "Criaram um grupo de 'ranking' para avaliar a beleza das meninas da escola.",
+            a: [
+                {t: "Sai do grupo e denuncia aos moderadores.", c: true},
+                {t: "Fica no grupo apenas para observar.", c: false}
+            ]
+        },
+        {
+            q: "Alguém está sendo empurrado no corredor e as pessoas estão filmando.",
+            a: [
+                {t: "Interrompe a gravação e busca ajuda de um adulto.", c: true},
+                {t: "Começa a filmar também para ter provas.", c: false}
+            ]
+        },
+        {
+            q: "Você recebeu um sticker (figurinha) ofensiva de um colega no WhatsApp.",
+            a: [
+                {t: "Não repassa e avisa que a figurinha é ofensiva.", c: true},
+                {t: "Manda para outros grupos porque achou engraçado.", c: false}
+            ]
+        },
+        {
+            q: "Um jogador novato está sendo xingado por todos no chat de um jogo online.",
+            a: [
+                {t: "Dá dicas de jogo para o novato e ignora os xingamentos.", c: true},
+                {t: "Silencia o chat e ignora o bullying.", c: false}
+            ]
+        },
+        {
+            q: "Um amigo confessa que está sofrendo ameaças pela internet.",
+            a: [
+                {t: "Aconselha ele a contar para os pais e guardar prints.", c: true},
+                {t: "Diz para ele apenas deletar o app e ignorar.", c: false}
+            ]
+        },
+        {
+            q: "Estão usando inteligência artificial para criar áudios falsos de um professor.",
+            a: [
+                {t: "Informa à direção sobre o uso indevido da imagem do professor.", c: true},
+                {t: "Compartilha, pois é apenas uma 'trollagem'.", c: false}
+            ]
+        },
+        {
+            q: "Um grupo decide ignorar completamente um aluno novo durante o intervalo.",
+            a: [
+                {t: "Vai até o aluno e tenta puxar conversa.", c: true},
+                {t: "Segue o grupo para não parecer o 'estranho'.", c: false}
+            ]
+        }
+    ];
+
+    let currentRound = 0;
+    let dignity = 100;
+    let score = 0;
+    let isDouble = false;
+    let hasShield = false;
+
+    function updateUI() {
+        document.getElementById('health-bar').style.width = dignity + "%";
+        document.getElementById('ui-score').innerText = score;
+        document.getElementById('ui-round').innerText = currentRound + 1;
+        
+        if (dignity <= 0) endGame("SISTEMA CORROMPIDO...");
+    }
+
+    function loadScenario() {
+        if (currentRound >= scenarios.length) {
+            endGame("SISTEMA PROTEGIDO COM SUCESSO!");
+            return;
+        }
+
+        const s = scenarios[currentRound];
+        document.getElementById('scenario-box').innerText = s.q;
+        const grid = document.getElementById('options-grid');
+        grid.innerHTML = "";
+
+        s.a.forEach(opt => {
+            const b = document.createElement('button');
+            b.innerText = opt.t;
+            b.onclick = () => handleChoice(opt.c);
+            grid.appendChild(b);
+        });
+        updateUI();
+    }
+
+    function handleChoice(correct) {
+        const msg = document.getElementById('status-msg');
+        
+        if (correct) {
+            msg.style.color = "var(--green)";
+            msg.innerText = ">> ACESSO ÉTICO CONFIRMADO.";
+            setTimeout(() => {
+                document.getElementById('reward-screen').classList.add('active');
+            }, 600);
+        } else {
+            if (hasShield) {
+                msg.style.color = "white";
+                msg.innerText = ">> ERRO DETECTADO! ESCUDO ABSORVEU O DANO.";
+                hasShield = false;
+            } else {
+                msg.style.color = "var(--red)";
+                msg.innerText = ">> FALHA MORAL! -20% DIGNIDADE.";
+                dignity -= 20;
+            }
+            setTimeout(nextRound, 1500);
+        }
+        updateUI();
+    }
+
+    function selectReward(type) {
+        let pointsToAdd = isDouble ? 2 : 1;
+        
+        if (type === 'points') {
+            score += pointsToAdd;
+            isDouble = false; // Consome o dobro
+        } else if (type === 'double') {
+            isDouble = true;
+            // Se escolheu dobro, não ganha ponto nesta rodada, mas na próxima
+        } else if (type === 'shield') {
+            hasShield = true;
+            isDouble = false;
+        }
+
+        document.getElementById('reward-screen').classList.remove('active');
+        nextRound();
+    }
+
+    function nextRound() {
+        document.getElementById('status-msg').innerText = "";
+        currentRound++;
+        loadScenario();
+    }
+
+    function endGame(title) {
+        const screen = document.getElementById('end-screen');
+        screen.classList.add('active');
+        document.getElementById('end-title').innerText = title;
+        document.getElementById('end-score').innerText = "PONTUAÇÃO FINAL: " + score;
+    }
+
+    loadScenario();
+</script>
+
+</body>
+</html>
